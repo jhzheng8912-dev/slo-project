@@ -51,7 +51,9 @@ resource "kubernetes_service" "api" {
   metadata {
     name      = "slo-api"
     namespace = var.app_namespace
-    labels    = local.common_labels
+    labels    = merge(local.common_labels, {
+      app = "slo-api"
+    })
   }
 
   spec {
@@ -60,6 +62,7 @@ resource "kubernetes_service" "api" {
     }
 
     port {
+      name        = "http"
       port        = 8000
       target_port = 8000
     }
