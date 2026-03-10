@@ -122,7 +122,9 @@ slo-project/
 **1. Create cluster**
 ```bash
 k3d cluster create --config k3d-config.yaml
-kubectl config set-cluster k3d-slo-cluster --server=https://127.0.0.1:50229
+kubectl cluster-info                          ← 抓新的 port
+kubectl config set-cluster k3d-slo-cluster --server=https://127.0.0.1:{新port}
+kubectl get nodes
 ```
 
 **2. Build and import API image**
@@ -133,10 +135,26 @@ k3d image import slo-api:latest -c slo-cluster
 ```
 
 **3. Deploy everything**
+
+Phase 1 - namespaces and Prometheus:
 ```bash
 cd terraform
-terraform init
+terraform apply -target="kubernetes_namespace.monitoring" -target="kubernetes_namespace.app" -target="helm_release.prometheus"
+```
+
+Phase 2 - import image and deploy remaining resources:
+```bash
+cd ..
+docker build -t slo-api:latest ./app
+k3d image import slo-api:latest -c slo-cluster
+cd terraform
 terraform apply
+```
+
+**Note (Windows only)**: After cluster creation, fix the kubeconfig:
+```bash
+kubectl cluster-info  # get the port number
+kubectl config set-cluster k3d-slo-cluster --server=https://127.0.0.1:{port}
 ```
 
 **4. Access dashboards**

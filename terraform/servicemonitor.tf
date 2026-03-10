@@ -1,4 +1,5 @@
 resource "kubernetes_manifest" "servicemonitor" {
+  depends_on = [helm_release.prometheus]
   manifest = {
     apiVersion = "monitoring.coreos.com/v1"
     kind       = "ServiceMonitor"
