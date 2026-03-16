@@ -110,7 +110,7 @@ slo-project/
 
 ---
 
-## Quick Start
+## Quick Start (Local)
 
 **Prerequisites**
 - Docker Desktop
@@ -184,6 +184,102 @@ while ($true) {
 terraform destroy
 k3d cluster delete slo-cluster
 ```
+
+## Quick Start (GCP)
+
+### Prerequisites
+- Docker Desktop
+- Terraform
+- kubectl
+- gcloud CLI
+- Helm
+
+### 1. Setup GCP
+```bash
+gcloud auth login
+gcloud config set project {your-project-id}
+gcloud auth application-default login
+
+# Enable required APIs
+gcloud services enable container.googleapis.com
+gcloud services enable artifactregistry.googleapis.com
+gcloud services enable storage.googleapis.com
+
+# Create GCS bucket for terraform state
+gcloud storage buckets create gs://slo-project-tfstate-{your-project-id} --location=asia-east1
+```
+
+### 2. Deploy GKE Cluster
+```bash
+cd terraform-cluster
+# Update terraform.tfvars with your project_id
+terraform init
+terraform apply
+```
+
+### 3. Configure kubectl
+```bash
+gcloud container clusters get-credentials slo-cluster --zone asia-east1-a
+kubectl get nodes
+```
+
+### 4. Deploy Prometheus + Grafana
+```bash
+cd ../terraform-charts
+# Update terraform.tfvars with your project_id
+terraform init
+terraform apply
+```
+
+### 5. Build and Push Image
+```bash
+gcloud auth configure-docker asia-east1-docker.pkg.dev
+
+docker build -t slo-api:latest ./app
+docker tag slo-api:latest asia-east1-docker.pkg.dev/{your-project-id}/slo-project/slo-api:latest
+docker push asia-east1-docker.pkg.dev/{your-project-id}/slo-project/slo-api:latest
+```
+
+### 6. Deploy Application and Monitoring Resources
+```bash
+cd terraform-resources
+# Update terraform.tfvars with your project_id
+terraform init
+terraform apply
+```
+
+### 7. Access Dashboards
+```bash
+# Grafana
+kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80
+# open http://localhost:3000 (admin / admin123)
+# Import grafana/slo-dashboard.json
+
+# Prometheus
+kubectl port-forward -n monitoring svc/prometheus-kube-prometheus-prometheus 9090:9090
+# open http://localhost:9090
+```
+
+### 8. Generate Traffic
+```bash
+kubectl port-forward -n app svc/slo-api 8000:8000
+
+# PowerShell
+while ($true) {
+  curl http://localhost:8000/api/v1/items
+  Start-Sleep -Milliseconds 100
+}
+```
+
+### 9. Teardown
+```bash
+cd terraform-resources && terraform destroy
+cd ../terraform-charts && terraform destroy
+cd ../terraform-cluster && terraform destroy
+```
+
+> **Cost estimate**: ~$3-4/day for 2x e2-standard-2 nodes.
+> Remember to teardown when not in use.
 
 ---
 

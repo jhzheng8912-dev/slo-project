@@ -8,3 +8,4 @@ terraform.tfstate.backup
 # 敏感資訊
 *.pem
 *.key
+**.tfvars
